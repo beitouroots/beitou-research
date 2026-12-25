@@ -85,6 +85,24 @@ jobs:
           fi
           LABEL=$( [ "$ED" = "am" ] && echo "Morning Buzz" || echo "Afternoon Buzz" )
 
+          # ── Market holiday ──────────────────────────────────────
+          # On a full NYSE closure there is no session, so the Afternoon edition
+          # (a market-close readout) has nothing to report. Skip it cleanly instead
+          # of letting the writer reprint yesterday and trip the staleness guard.
+          # The Morning edition still runs and is told to lead with the closure.
+          # Half days (1pm ET close) are NOT holidays: the market opens, so both run.
+          HOLIDAY=$(python3 .github/scripts/nyse_holidays.py "$PT_DATE" 2>/dev/null || true)
+          if [ -n "$HOLIDAY" ]; then
+            echo "$PT_DATE is a US market holiday: $HOLIDAY"
+            if [ "$ED" = "pm" ]; then
+              echo "go=no" >> "$GITHUB_OUTPUT"
+              echo "No market close on a holiday. Skipping the Afternoon edition."
+              exit 0
+            fi
+            echo "holiday=$HOLIDAY" >> "$GITHUB_OUTPUT"
+            echo "Morning edition will run and lead with the closure."
+          fi
+
           # Already published today? Then this is a later retry: do nothing.
           # Only editions published by this workflow count. A copy pushed from Mel's Mac
           # (committed as mel@beitouroots.com by a leftover desktop task) is ignored, so
@@ -138,6 +156,14 @@ jobs:
           echo "Using prompt: $FILE"
           {
             echo 'text<<PROMPT_EOF'
+            if [ -n "${{ steps.gate.outputs.holiday }}" ]; then
+              echo "MARKET HOLIDAY: US markets are CLOSED today for ${{ steps.gate.outputs.holiday }}. There is no trading session."
+              echo "Lead the edition with that fact and say when trading resumes. Do NOT invent pre-market quotes and do"
+              echo "NOT present stale figures as today's. For the masthead tiles use the most recent prior session's CLOSE"
+              echo "and label it as that prior session, never as today. Cover overnight and global news, policy, and what"
+              echo "will matter when trading resumes."
+              echo ""
+            fi
             cat "$FILE"
             echo 'PROMPT_EOF'
           } >> "$GITHUB_OUTPUT"
