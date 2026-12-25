@@ -91,7 +91,14 @@ jobs:
           # of letting the writer reprint yesterday and trip the staleness guard.
           # The Morning edition still runs and is told to lead with the closure.
           # Half days (1pm ET close) are NOT holidays: the market opens, so both run.
-          HOLIDAY=$(python3 .github/scripts/nyse_holidays.py "$PT_DATE" 2>/dev/null || true)
+          # Dates live in .github/data/market-holidays.txt, copied from the NYSE
+          # calendar. Refresh it once a year; the warning below says when.
+          HOLIDAY=$(awk -v d="$PT_DATE" '$1==d{sub(/^[^ \t]+[ \t]+/,""); print; exit}' \
+                      .github/data/market-holidays.txt)
+          LAST=$(grep -oE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}' .github/data/market-holidays.txt | sort | tail -1)
+          if [ -n "$LAST" ] && [ "${LAST%%-*}" -le "${PT_DATE%%-*}" ]; then
+            echo "::warning::market-holidays.txt ends $LAST. Add next year's dates from https://www.nyse.com/markets/hours-calendars"
+          fi
           if [ -n "$HOLIDAY" ]; then
             echo "$PT_DATE is a US market holiday: $HOLIDAY"
             if [ "$ED" = "pm" ]; then
