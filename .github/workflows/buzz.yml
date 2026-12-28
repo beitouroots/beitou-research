@@ -55,6 +55,15 @@ jobs:
       id-token: write   # the action fetches an OIDC token; without this it fails immediately
 
     steps:
+      # Checkout must come FIRST and must be unconditional: the gate below reads
+      # .github/data/market-holidays.txt, so the repository has to be on disk
+      # before it runs. A shallow checkout costs a couple of seconds even on the
+      # runs that immediately skip.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1   # history isn't needed, and audio/ makes the full history grow
+
       # ── 1. Decide which edition, and whether this firing should do anything ──
       - name: Gate on real local time
         id: gate
@@ -124,13 +133,6 @@ jobs:
 
           echo "edition=$ED" >> "$GITHUB_OUTPUT"; echo "go=yes" >> "$GITHUB_OUTPUT"
           echo "'$LABEL $PT_DATE' not published yet: generating the '$ED' edition."
-
-      # ── 2. Check out the branch we will publish to ──
-      - name: Checkout
-        if: steps.gate.outputs.go == 'yes'
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1   # history isn't needed, and audio/ makes the full history grow
 
       - name: Ensure publish branch exists
         if: steps.gate.outputs.go == 'yes'
