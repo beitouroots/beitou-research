@@ -204,9 +204,10 @@ for (const sub of SUBS) {
       headers: { 'Authorization': `Bearer ${KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (r.ok) { ok++; console.log('sent ->', sub.email); }
-    else { fail++; console.error('FAILED ->', sub.email, r.status, await r.text()); }
-  } catch (e) { fail++; console.error('ERROR ->', sub.email, e.message); }
+    // This repo's run logs are public: never print a subscriber's address.
+    if (r.ok) { ok++; }
+    else { fail++; console.error(`FAILED for recipient ${ok + fail} of ${SUBS.length}: HTTP ${r.status}`); }
+  } catch (e) { fail++; console.error(`ERROR for recipient ${ok + fail} of ${SUBS.length}: ${e.name}`); }
 }
 console.log(`Done. sent=${ok} failed=${fail} edition=${EDITION} subject="${subject}"`);
 if (fail) process.exit(1);
