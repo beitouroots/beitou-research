@@ -873,8 +873,14 @@
   function newestEdition(){
     function d(id){ var ed=document.getElementById(id); return ed?(((ed.querySelector('.subline b')||{}).textContent)||'').trim():''; }
     var am=d('ed-morning'), pm=d('ed-afternoon');
-    if(am && pm) return am===pm ? 'pm' : 'am';
-    return ptMinutes() >= (14*60+30) ? 'pm' : 'am'; // dates unreadable: old time-of-day rule
+    // Compare the masthead dates by RECENCY, not equality. Equality assumed the morning
+    // was always the newer edition, so on 28 Dec 2026 (morning run failed, afternoon
+    // published) the page pinned itself to a three-day-old morning edition.
+    function t(s){ var v=Date.parse(String(s).replace(/^[A-Za-z]+,\s*/,'')); return isNaN(v)?null:v; }
+    var ta=t(am), tp=t(pm);
+    if(ta!==null && tp!==null) return tp>=ta ? 'pm' : 'am';
+    if(am && pm)               return am===pm ? 'pm' : 'am'; // present but unparseable
+    return ptMinutes() >= (14*60+30) ? 'pm' : 'am';          // unreadable: time-of-day rule
   }
   show( newestEdition() );
   linkifyTiles();
